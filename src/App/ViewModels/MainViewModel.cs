@@ -374,7 +374,28 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private int _selectedTab;
 
-    partial void OnSelectedTabChanged(int value)
+    private bool _revertingTab;
+
+    /// <summary>Leaving Stage Music or Stage Lists with unsaved changes asks first; "Cancel" stays on the tab.</summary>
+    partial void OnSelectedTabChanged(int oldValue, int newValue)
+    {
+        if (_revertingTab) return;
+        bool ok = oldValue switch
+        {
+            StagesTabIndex => ConfirmLeaveStage(),
+            StageListsTabIndex => StageLists?.ConfirmLeave() ?? true,
+            _ => true,
+        };
+        if (!ok)
+        {
+            // Put the tab back after this change has finished (the TabControl is still updating).
+            Application.Current.Dispatcher.BeginInvoke(() => { _revertingTab = true; SelectedTab = oldValue; _revertingTab = false; });
+            return;
+        }
+        SwitchedToTab(newValue);
+    }
+
+    private void SwitchedToTab(int value)
     {
         if (value != LoopMakerTabIndex) _loopMaker?.Pause();
         if (value == LibraryTabIndex) LibraryTab.Reload();   // builds or Loop Maker may have changed it since it was last shown
