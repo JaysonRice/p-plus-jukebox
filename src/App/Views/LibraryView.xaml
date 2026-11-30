@@ -46,6 +46,9 @@
                 <Button Content="Delete song…" Command="{Binding DeleteCommand}" Style="{StaticResource ToolButton}"
                         Visibility="{Binding IsPicking, Converter={StaticResource InverseBoolToVis}}"
                         ToolTip="Only songs no build uses can be deleted" />
+                <Button Content="Edit details…" Command="{Binding EditDetailsCommand}" Style="{StaticResource ToolButton}"
+                        Visibility="{Binding IsPicking, Converter={StaticResource InverseBoolToVis}}"
+                        ToolTip="Give the selected song a title of your own and add notes (artist, remix details...). Only for this app: nothing is changed in the song or sent to your SD card." />
                 <Button Content="Show in Explorer" Command="{Binding ShowInExplorerCommand}" Style="{StaticResource ToolButton}" />
                 <TextBlock Text="{Binding SelectedDetails}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0,12,0" />
             </StackPanel>

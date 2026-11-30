@@ -89,9 +89,32 @@ public sealed partial class LibrarySongItem : LibraryRow
     public override string SizeText => Core.SizeText.Of(Size);
     public DateTime Added { get; }
 
+    /// <summary>The user's own title for the song (see <see cref="SongDetailsStore"/>); the file name is used when there isn't one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownName), nameof(DisplayText), nameof(NameTooltip))]
+    private string? _customTitle;
+
+    /// <summary>The user's notes about the song (artist, remix info...).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameTooltip))]
+    private string? _notes;
+
+    /// <summary>What to call the song: the user's title, else the file name.</summary>
+    public string ShownName => CustomTitle ?? Name;
+
     /// <summary>The name, with a * after it for the few songs that don't loop (hover for the explanation).</summary>
-    public override string DisplayText => DoesNotLoop ? Name + " *" : Name;
-    public override string NameTooltip => DoesNotLoop ? "This song doesn't loop. It plays once, then the stage goes quiet." : "";
+    public override string DisplayText => DoesNotLoop ? ShownName + " *" : ShownName;
+    public override string NameTooltip
+    {
+        get
+        {
+            var lines = new List<string>();
+            if (!string.IsNullOrEmpty(Notes)) lines.Add(Notes);
+            if (CustomTitle is not null) lines.Add($"File name: {Name}");
+            if (DoesNotLoop) lines.Add("This song doesn't loop. It plays once, then the stage goes quiet.");
+            return string.Join("\n\n", lines);
+        }
+    }
     /// <summary>True once the song's header has been read and it has no loop.</summary>
     public bool DoesNotLoop => Info is { Loop: null };
     public override string Series => Group.DisplayName;
@@ -216,7 +239,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         if (OnlyNotInBuild && CurrentBuildName is { } build && s.UsedBy.Contains(build)) return false;
         if (IsPicking && HideProjectPlusSongs && s.IsProjectPlusSong) return false;
         if (string.IsNullOrWhiteSpace(SearchText)) return true;
-        string haystack = s.Name + " " + s.Series;
+        string haystack = s.Name + " " + s.CustomTitle + " " + s.Series + " " + s.Notes;
         return SearchText.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => haystack.Contains(w, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -231,7 +254,7 @@ public sealed partial class LibraryViewModel : ObservableObject
 
     public IReadOnlyList<SortOption> SortOptions { get; } =
     [
-        new("Name", "Song", (a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase)),
+        new("Name", "Song", (a, b) => string.Compare(a.ShownName, b.ShownName, StringComparison.OrdinalIgnoreCase)),
         new("Series", "Series", (a, b) => string.Compare(a.Group.SortKey, b.Group.SortKey, StringComparison.OrdinalIgnoreCase)), // "No series" last
         new("Length", "Length", (a, b) => Nullable.Compare(a.Length, b.Length), DefaultDescending: true, Unknown: s => s.Length is null),
         new("Size", "Size", (a, b) => a.Size.CompareTo(b.Size), DefaultDescending: true),
@@ -370,6 +393,7 @@ public sealed partial class LibraryViewModel : ObservableObject
             string file = _library.Songs.FileFor(path);
             bool stock = projectPlusSongs.Contains(path) || (SongStore.HurryUpBase(path) is { } m && projectPlusSongs.Contains(m));
             var item = new LibrarySongItem(path, file, group, usedBy, stock, File.GetCreationTime(file)) { Size = new FileInfo(file).Length, StagesByBuild = stagesOf };
+            if (_library.SongDetails.Get(path) is { } details) { item.CustomTitle = details.Title; item.Notes = details.Notes; }
             if (InfoCache.TryGetValue((file, File.GetLastWriteTimeUtc(file)), out var cached)) item.Info = cached;
             _songs.Add(item);
         }
@@ -409,17 +433,17 @@ public sealed partial class LibraryViewModel : ObservableObject
     // ---- selection, playback, delete ----
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(PlayCommand), nameof(AddToStageCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(PlayCommand), nameof(AddToStageCommand), nameof(EditDetailsCommand))]
     [NotifyPropertyChangedFor(nameof(SelectedDetails))]
     private LibraryRow? _selected;
 
     private LibrarySongItem? SelectedSong => Selected as LibrarySongItem;
 
     partial void OnSelectedChanged(LibraryRow? value) =>
-        _ = Preview.ShowAsync((value as LibrarySongItem)?.FilePath, (value as LibrarySongItem)?.Name);
+        _ = Preview.ShowAsync((value as LibrarySongItem)?.FilePath, (value as LibrarySongItem)?.ShownName);
 
     public string SelectedDetails => SelectedSong is not { } s ? "" :
-        $"{s.Name} ({s.Series}). {(s.Info is { } i ? $"{s.LengthText}, {(i.ChannelCount == 1 ? "mono" : "stereo")}, {s.LoopText.ToLowerInvariant()}. " : "")}{s.UsedByText}.";
+        $"{s.ShownName} ({s.Series}). {(s.Info is { } i ? $"{s.LengthText}, {(i.ChannelCount == 1 ? "mono" : "stereo")}, {s.LoopText.ToLowerInvariant()}. " : "")}{s.UsedByText}.";
 
     private bool HasSong => SelectedSong is not null;
 
@@ -440,7 +464,7 @@ public sealed partial class LibraryViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(HasSong))]
     private void AddToStage()
     {
-        if (SelectedSong is { } s) AddToStageRequested?.Invoke(s.SongPath, s.Name);
+        if (SelectedSong is { } s) AddToStageRequested?.Invoke(s.SongPath, s.ShownName);
     }
 
     [RelayCommand(CanExecute = nameof(HasSong))]
@@ -465,6 +489,22 @@ public sealed partial class LibraryViewModel : ObservableObject
         if (string.Equals(Player.CurrentFile, row.FilePath, StringComparison.OrdinalIgnoreCase)) Player.Stop();
         _library.DeleteSong(row.SongPath);
         Reload();
+    }
+
+    /// <summary>Change the song's title (as shown in the app) and its notes. Only the app's own display: the song file and the stage lists are untouched.</summary>
+    [RelayCommand(CanExecute = nameof(HasSong))]
+    private void EditDetails()
+    {
+        if (SelectedSong is not { } song) return;
+        var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
+        var window = new Views.SongDetailsWindow(song.Name, song.CustomTitle, song.Notes) { Owner = owner };
+        if (window.ShowDialog() != true) return;
+        _library.SongDetails.Set(song.SongPath, window.SongTitle, window.SongNotes);
+        var saved = _library.SongDetails.Get(song.SongPath);
+        song.CustomTitle = saved?.Title;
+        song.Notes = saved?.Notes;
+        OnPropertyChanged(nameof(SelectedDetails));
+        RefreshView();   // the title may change the order and what a search finds
     }
 
     [RelayCommand]
