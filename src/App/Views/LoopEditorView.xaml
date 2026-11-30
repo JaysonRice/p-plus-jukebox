@@ -144,8 +144,23 @@
                     <TextBlock Text="{Binding LoopLengthText}" VerticalAlignment="Center" Margin="0,0,0,4" />
                 </WrapPanel>
                 <DockPanel Margin="0,6,0,0">
-                    <Button DockPanel.Dock="Left" Content="✨ Suggest a loop" Command="{Binding SuggestCommand}" Style="{StaticResource Small}" VerticalAlignment="Top"
+                    <Button DockPanel.Dock="Left" Content="Suggest a loop" Command="{Binding SuggestCommand}" Style="{StaticResource Small}" VerticalAlignment="Top"
                             ToolTip="Finds the part of the song that plays twice and sets the loop start and end for you. If you've moved the loop start yourself, it keeps it and only suggests the end. Press again for other suggestions. Nothing is saved until you save the song." />
+                    <!-- A "?" (hover or Tab to it) that explains how the suggestion is worked out -->
+                    <Border DockPanel.Dock="Left" Width="20" Height="20" CornerRadius="10" BorderThickness="1.5" Margin="8,2,0,0" VerticalAlignment="Top"
+                            BorderBrush="{DynamicResource LagoonMutedBrush}" Background="Transparent" Focusable="True" Cursor="Help"
+                            AutomationProperties.Name="How Suggest a loop works" ToolTipService.InitialShowDelay="150" ToolTipService.ShowDuration="60000">
+                        <Border.ToolTip>
+                            <TextBlock MaxWidth="380" TextWrapping="Wrap">
+                                <Run FontWeight="SemiBold">How "Suggest a loop" works</Run><LineBreak /><LineBreak />
+                                The app listens to the song in tiny slices and notes which musical notes and what kinds of sound (drums, strings, bass...) are in each slice.
+                                Then it looks for a later moment where the next 15 seconds sound almost the same as the music after the loop start.
+                                That pair of moments is the loop. It lines the two up to the exact sample, so the jump doesn't click.<LineBreak /><LineBreak />
+                                The percentage says how closely the two parts match. It's a good guess, not a promise, so give it a listen and use the "Set to" buttons to fine-tune.
+                            </TextBlock>
+                        </Border.ToolTip>
+                        <TextBlock Text="?" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource LagoonMutedBrush}" />
+                    </Border>
                     <TextBlock Text="{Binding SuggestionText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" />
                 </DockPanel>
             </StackPanel>
