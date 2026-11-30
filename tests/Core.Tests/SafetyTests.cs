@@ -50,3 +50,34 @@ public class SongStagesTests
         Assert.DoesNotContain("Zelda/Not A Song", stages.Keys);
     }
 }
+
+public class SongDetailsTests
+{
+    [Fact]
+    public void DetailsAreSavedKeptAndRemoved()
+    {
+        using var setup = new TempSetup();
+        string file = Path.Combine(setup.Root, "details", "songdetails.json");
+        var store = new SongDetailsStore(file);
+        Assert.Null(store.Get("Series/Song"));
+
+        store.Set("Series/Song", "  My remix ", "Artist: someone\nfrom a friend");
+        var again = new SongDetailsStore(file).Get("series/song");   // a new store reads the file; paths ignore case
+        Assert.Equal(new SongDetails("My remix", "Artist: someone\nfrom a friend"), again);
+
+        store.Set("Series/Song", "", "   ");                          // blank = nothing to keep
+        Assert.Null(new SongDetailsStore(file).Get("Series/Song"));
+    }
+
+    [Fact]
+    public void ADamagedDetailsFileStartsEmptyInsteadOfFailing()
+    {
+        using var setup = new TempSetup();
+        string file = Path.Combine(setup.Root, "songdetails.json");
+        File.WriteAllText(file, "{ not json");
+        var store = new SongDetailsStore(file);
+        Assert.Null(store.Get("Series/Song"));
+        store.Set("Series/Song", "A", null);
+        Assert.Equal("A", new SongDetailsStore(file).Get("Series/Song")!.Title);
+    }
+}
