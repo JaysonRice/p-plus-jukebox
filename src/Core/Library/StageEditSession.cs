@@ -94,7 +94,7 @@ public sealed class StageEditSession
             SongId = Tracklist.NextFreeCustomSongId(),
             Path = songPath,
             Title = title,
-            Volume = DefaultVolume,
+            Volume = Library.SongDetails.Get(songPath)?.SuggestedVolume ?? DefaultVolume,   // from the song's loudness, if it was measured in the Loop Maker
             Frequency = DefaultFrequency,
         };
         Tracklist.Entries.Add(entry);

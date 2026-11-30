@@ -2,8 +2,11 @@ using System.Text.Json;
 
 namespace PPlusTracklistEditor.Core.Library;
 
-/// <summary>What the user wrote about a song: a title to show in the app, and notes (artist, remix info, where it came from...).</summary>
-public sealed record SongDetails(string? Title, string? Notes);
+/// <summary>
+/// What the app keeps about a library song: the title and notes the user wrote (artist, remix info, where it came from...),
+/// and the stage Volume suggested from its loudness when it was made in the Loop Maker (used when adding it to a stage).
+/// </summary>
+public sealed record SongDetails(string? Title, string? Notes, byte? SuggestedVolume = null);
 
 /// <summary>
 /// The user's own titles and notes for library songs, kept in one small file next to the library. Only for showing and
@@ -35,13 +38,25 @@ public sealed class SongDetailsStore(string file)
 
     public SongDetails? Get(string songPath) => All.TryGetValue(songPath, out var d) ? d : null;
 
-    /// <summary>Saves a song's details. Blank title and notes remove the entry.</summary>
+    /// <summary>Saves a song's title and notes (blank = none). Anything else kept about the song stays.</summary>
     public void Set(string songPath, string? title, string? notes)
     {
         title = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
         notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
-        if (title is null && notes is null) All.Remove(songPath);
-        else All[songPath] = new SongDetails(title, notes);
+        Store(songPath, All.TryGetValue(songPath, out var old) ? new SongDetails(title, notes, old.SuggestedVolume) : new SongDetails(title, notes));
+    }
+
+    /// <summary>Remembers the stage Volume suggested for a song (null forgets it). The title and notes stay.</summary>
+    public void SetSuggestedVolume(string songPath, byte? volume)
+    {
+        var old = Get(songPath);
+        Store(songPath, new SongDetails(old?.Title, old?.Notes, volume));
+    }
+
+    private void Store(string songPath, SongDetails details)
+    {
+        if (details is { Title: null, Notes: null, SuggestedVolume: null }) All.Remove(songPath);
+        else All[songPath] = details;
         Save();
     }
 

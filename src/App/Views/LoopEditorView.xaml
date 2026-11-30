@@ -161,13 +161,17 @@
             </StackPanel>
         </Expander>
 
-        <!-- 6: size + progress -->
-        <StackPanel Grid.Row="6" Orientation="Horizontal" Margin="0,12,0,0">
-            <TextBlock Text="{Binding SizeText}" VerticalAlignment="Center" Margin="0,0,16,0" />
-            <StackPanel Orientation="Horizontal" Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="Making the song…" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <ProgressBar Width="200" Height="8" Maximum="1" Value="{Binding Progress}" VerticalAlignment="Center" />
+        <!-- 6: size + progress, and how loud the song is next to Project+'s songs -->
+        <StackPanel Grid.Row="6" Margin="0,12,0,0">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding SizeText}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <StackPanel Orientation="Horizontal" Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Making the song…" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <ProgressBar Width="200" Height="8" Maximum="1" Value="{Binding Progress}" VerticalAlignment="Center" />
+                </StackPanel>
             </StackPanel>
+            <TextBlock Text="{Binding LoudnessText}" TextWrapping="Wrap" Margin="0,6,0,0" ToolTip="{Binding LoudnessTooltip}"
+                       AutomationProperties.Name="Loudness" />
         </StackPanel>
     </Grid>
 </UserControl>

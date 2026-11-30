@@ -81,3 +81,35 @@ public class SongDetailsTests
         Assert.Equal("A", new SongDetailsStore(file).Get("Series/Song")!.Title);
     }
 }
+
+public class SuggestedVolumeTests
+{
+    [Fact]
+    public void ASuggestedVolumeSurvivesEditingTheTitleAndStartsTheSongOnAStage()
+    {
+        using var setup = new TempSetup();
+        setup.StockProjectPlus();
+        var lib = setup.CreateLibrary();
+        string song = "Zelda/Temple of Time 1";
+        lib.SongDetails.SetSuggestedVolume(song, 55);
+        lib.SongDetails.Set(song, "My title", "notes");                      // editing the details keeps the suggestion
+        Assert.Equal((byte)55, lib.SongDetails.Get(song)!.SuggestedVolume);
+
+        var session = lib.DefaultBuild.OpenStage("Temple_of_Time");
+        var entry = session.AddExistingSong(song);
+        Assert.Equal(55, entry.Volume);
+        var other = session.AddExistingSong("Super Mario/Overworld");        // no suggestion: the normal default
+        Assert.Equal(StageEditSession.DefaultVolume, other.Volume);
+    }
+
+    [Fact]
+    public void SetSuggestedVolumeNullAndNoTextRemovesTheEntry()
+    {
+        using var setup = new TempSetup();
+        string file = Path.Combine(setup.Root, "songdetails.json");
+        var store = new SongDetailsStore(file);
+        store.SetSuggestedVolume("A/B", 60);
+        store.SetSuggestedVolume("A/B", null);
+        Assert.Null(new SongDetailsStore(file).Get("A/B"));
+    }
+}
