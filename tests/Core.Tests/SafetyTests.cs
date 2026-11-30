@@ -36,3 +36,17 @@ public class SafetyTests
         Assert.Throws<InvalidDataException>(() => Lz11.Decompress(bad));
     }
 }
+
+public class SongStagesTests
+{
+    [Fact]
+    public void SongStagesNamesTheStagesEachSongPlaysOn()
+    {
+        using var setup = new TempSetup();
+        setup.StockProjectPlus();
+        var lib = setup.CreateLibrary();
+        var stages = lib.DefaultBuild.SongStages();
+        Assert.Equal("Temple Of Time", Assert.Single(stages["Zelda/Temple of Time 1"]), ignoreCase: true);
+        Assert.DoesNotContain("Zelda/Not A Song", stages.Keys);
+    }
+}

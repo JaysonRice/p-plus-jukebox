@@ -183,6 +183,25 @@ public sealed class Build
         return used;
     }
 
+    /// <summary>Which stages' tracklists use each song (song path → readable stage names, A to Z). Disc songs ("Z01") are included.</summary>
+    public Dictionary<string, List<string>> SongStages()
+    {
+        var map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (string name in TracklistNames())
+        {
+            string stage = StageNames.Pretty(name);
+            foreach (TlstEntry e in TlstFile.Load(TracklistPath(name)).Entries)
+            {
+                if (e.Path is null) continue;
+                string path = SongStore.Normalize(e.Path);
+                if (!map.TryGetValue(path, out var list)) map[path] = list = [];
+                if (!list.Contains(stage)) list.Add(stage);
+            }
+        }
+        foreach (var list in map.Values) list.Sort(StringComparer.CurrentCultureIgnoreCase);
+        return map;
+    }
+
     /// <summary>Title to show: the tracklist's own title, else the disc song's name, else the file name.</summary>
     public static string DisplayTitle(TlstEntry entry) =>
         entry.Title
