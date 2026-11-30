@@ -158,6 +158,7 @@ public sealed partial class StageListsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsDirty));
         SaveCommand.NotifyCanExecuteChanged();
         DiscardCommand.NotifyCanExecuteChanged();
+        ClearListCommand.NotifyCanExecuteChanged();
         MoveLeftCommand.NotifyCanExecuteChanged();
         MoveRightCommand.NotifyCanExecuteChanged();
         MakeStarterCommand.NotifyCanExecuteChanged();
@@ -323,6 +324,18 @@ public sealed partial class StageListsViewModel : ObservableObject
             Dialogs.Error(Owner, $"The stage list couldn't be saved: {e.Message}");
             return false;
         }
+    }
+
+    private bool CanClearList() => _file is not null && (_counterpicks.Count + _starters.Count) > 0;
+
+    /// <summary>Takes every stage out of the list, so a new preset can be built by adding only the stages wanted. "Discard changes" brings them back.</summary>
+    [RelayCommand(CanExecute = nameof(CanClearList))]
+    private void ClearList()
+    {
+        if (!Dialogs.Confirm(Owner, "Take every stage out of this list and start from scratch?\n\nNothing is saved until you click Save, and \"Discard changes\" brings the stages back.")) return;
+        foreach (var tile in _counterpicks.Concat(_starters).ToList()) TryChangeRole(tile, StageRole.NotInList);
+        SelectedStage = null;
+        Refresh();
     }
 
     [RelayCommand(CanExecute = nameof(IsDirty))]
