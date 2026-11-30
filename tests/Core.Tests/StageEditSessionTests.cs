@@ -176,4 +176,39 @@ public class StageEditSessionTests
         PPlusTracklistEditor.Core.Sync.BuildSync.Execute(PPlusTracklistEditor.Core.Sync.BuildSync.Plan(ky, t.ProjectPlus));
         Assert.True(t.SdHasSong("Loose Song")); // strm\Loose Song.brstm
     }
+    [Fact]
+    public void CharacterThemeLists_ChangeSongs_ButNeverAddOrRemove()
+    {
+        using var t = new TempSetup();
+        t.StockProjectPlus();
+        t.SdSong("Victory/Mario");
+        t.SdSong("Victory/Link");
+        t.SdSong("Victory/New Theme");
+        t.SdTracklist("Results", Song(0xFF00, "Victory/Mario", "Mario"), Song(0xFF02, "Victory/Link", "Link"));
+        var lib = t.CreateLibrary();
+        Build mine = lib.NewBuild("Mine");
+        var session = mine.OpenStage("Results");
+        Assert.True(session.IsCharacterThemes);
+        Assert.False(mine.OpenStage("Temple_of_Time").IsCharacterThemes);
+
+        Assert.Throws<MusicLibraryException>(() => session.AddExistingSong("Zelda/ToT 1"));
+        Assert.Throws<MusicLibraryException>(() => session.Remove(session.Tracklist.Entries[0]));
+
+        TlstEntry mario = session.Tracklist.Entries[0];
+        session.ReplaceSong(mario, "Victory/New Theme");
+        Assert.Equal(("Victory/New Theme", 0xFF00u, "Mario"), (mario.Path, mario.SongId, mario.Title));   // same character, new song
+        Assert.Empty(session.Validate());
+        session.Save();
+        Assert.Equal("Victory/New Theme", mine.OpenStage("Results").Tracklist.Entries[0].Path);
+
+        // The results screen song (F400) is played too; an entry the game never asks for can go, with a warning first.
+        var again = mine.OpenStage("Results");
+        again.Tracklist.Entries.Add(Song(StageNames.ResultsScreenSongId, "Victory/Link", "Results screen"));
+        again.Tracklist.Entries.Add(Song(0xF401, "Victory/Link", "Never plays"));
+        Assert.True(again.IsPlayedByGame(again.Tracklist.Entries[^2]));
+        Assert.Throws<MusicLibraryException>(() => again.Remove(again.Tracklist.Entries[^2]));
+        Assert.Single(again.Validate(), p => p.Message.Contains("never plays"));
+        again.Remove(again.Tracklist.Entries[^1]);
+        Assert.Empty(again.Validate());
+    }
 }

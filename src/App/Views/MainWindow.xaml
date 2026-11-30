@@ -203,7 +203,7 @@
                 <!-- Every stage: search, then every song list -->
                 <DockPanel Visibility="{Binding StageMap.ShowsEveryStage, Converter={StaticResource BoolToVis}}">
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-                        <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" />
+                        <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" AutomationProperties.Name="Search stages" />
                         <TextBlock Text="Search stages" IsHitTestVisible="False" Margin="10,0,0,0" VerticalAlignment="Center" Opacity="0.5"
                                    Visibility="{Binding SearchText, Converter={StaticResource EmptyToVis}}" />
                     </Grid>
@@ -252,7 +252,12 @@
                 <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                     <Button Content="Add from your library" Command="{Binding AddFromLibraryCommand}" Style="{StaticResource ToolButton}"
                             FontWeight="SemiBold" Height="32" Margin="0,0,14,0"
+                            Visibility="{Binding IsNormalStage, Converter={StaticResource BoolToVis}}"
                             ToolTip="Choose songs from your Song Library to add to this stage" />
+                    <Button Content="Change this song" Command="{Binding ChangeSongCommand}" Style="{StaticResource ToolButton}"
+                            FontWeight="SemiBold" Height="32" Margin="0,0,14,0"
+                            Visibility="{Binding IsCharacterThemes, Converter={StaticResource BoolToVis}}"
+                            ToolTip="Pick a song from your Song Library to play in place of the selected one" />
                     <Button Content="&#xE74A;" Command="{Binding MoveUpCommand}" Style="{StaticResource IconButton}"
                             ToolTip="Move the selected song up" AutomationProperties.Name="Move up" />
                     <Button Content="&#xE74B;" Command="{Binding MoveDownCommand}" Style="{StaticResource IconButton}"
@@ -264,6 +269,8 @@
                     <TextBlock Text="{Binding BuildSpaceText}" VerticalAlignment="Center" Opacity="0.75"
                                ToolTip="The songs you added to this build (not Project+'s own songs), with their faster versions: about how much space they take on your SD card. Updates as you edit." />
                 </WrapPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding CharacterThemesHint}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Visibility="{Binding IsCharacterThemes, Converter={StaticResource BoolToVis}}" />
 
                 <!-- Problems, in sentences -->
                 <Border DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="10,6" CornerRadius="4" BorderThickness="1"

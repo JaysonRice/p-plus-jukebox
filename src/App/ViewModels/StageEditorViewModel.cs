@@ -43,6 +43,13 @@ public sealed partial class StageEditorViewModel : ObservableObject
     public bool IsDirty => Session.IsDirty;
     public bool CanResetToDefault => Session.CanResetToDefault;
 
+    /// <summary>Results / Credits: each song is one character's theme. Change songs; no adding or removing.</summary>
+    public bool IsCharacterThemes => Session.IsCharacterThemes;
+    public bool IsNormalStage => !IsCharacterThemes;
+    public string CharacterThemesHint => StageTitle.Equals("Credits", StringComparison.OrdinalIgnoreCase)
+        ? "Each song here plays in the credits for one character. Pick a character and change their song."
+        : "Each song here is one character's victory theme, plus one song for the results screen (song ID F400). Pick one and change its song.";
+
     private readonly HashSet<string> _projectPlusSongs;
     private readonly HashSet<string> _otherStagesSongs = new(StringComparer.OrdinalIgnoreCase);
 
@@ -63,7 +70,7 @@ public sealed partial class StageEditorViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
-    [NotifyCanExecuteChangedFor(nameof(RemoveCommand), nameof(MoveUpCommand), nameof(MoveDownCommand), nameof(PlayCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand), nameof(MoveUpCommand), nameof(MoveDownCommand), nameof(PlayCommand), nameof(ChangeSongCommand))]
     private SongRowViewModel? _selectedSong;
 
     public bool HasSelection => SelectedSong is not null;
@@ -118,7 +125,7 @@ public sealed partial class StageEditorViewModel : ObservableObject
 
     // ---- editing commands ----
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsNormalStage))]
     private void AddFromLibrary()
     {
         var window = new LibraryWindow(new LibraryViewModel(_main.Library, _main.Player, pickForStage: Session.DisplayName) { CurrentBuildName = Session.Build.Name }) { Owner = Owner };
@@ -145,7 +152,25 @@ public sealed partial class StageEditorViewModel : ObservableObject
         Rebuild(Session.Tracklist.Entries.Count - 1);
     }
 
-    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private bool CanChangeSong => HasSelection && IsCharacterThemes;
+
+    /// <summary>Results / Credits: give the selected character a different song from the library.</summary>
+    [RelayCommand(CanExecute = nameof(CanChangeSong))]
+    private void ChangeSong()
+    {
+        if (SelectedSong is not { } row) return;
+        var window = new LibraryWindow(new LibraryViewModel(_main.Library, _main.Player, pickForStage: $"{row.DisplayTitle} ({StageTitle})") { CurrentBuildName = Session.Build.Name, PickHeading = $"Choose a new song to replace \"{row.DisplayTitle}\"" }) { Owner = Owner };
+        if (window.ShowDialog() != true || window.PickedSongs.Count == 0) return;
+        History.BeforeChange();
+        try { Session.ReplaceSong(row.Entry, window.PickedSongs[0]); }
+        catch (MusicLibraryException ex) { Dialogs.Error(Owner, ex.Message); }
+        Rebuild(row.Index);
+    }
+
+    /// <summary>Any song on a normal stage; on Results / Credits only songs the game never plays.</summary>
+    private bool CanRemove => SelectedSong is { } s && (IsNormalStage || !Session.IsPlayedByGame(s.Entry));
+
+    [RelayCommand(CanExecute = nameof(CanRemove))]
     private void Remove()
     {
         if (SelectedSong is not { } row) return;

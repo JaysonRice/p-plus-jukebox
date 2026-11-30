@@ -25,6 +25,22 @@ public sealed class StageEditSession
     public Build Build { get; }
     public string StageName { get; }
     public string DisplayName => StageNames.Pretty(StageName);
+
+    /// <summary>Results / Credits: one song per character. Songs can be changed, not added or removed.</summary>
+    public bool IsCharacterThemes => StageNames.IsCharacterThemeList(StageName);
+
+    /// <summary>
+    /// On Results / Credits: whether the game ever plays this entry (a character's song, or on Results the results
+    /// screen song). Other entries there are dead weight and may be removed. Always true on a normal stage.
+    /// </summary>
+    public bool IsPlayedByGame(TlstEntry e) => !IsCharacterThemes || e.SongId >= StageNames.CharacterThemeIdBase
+        || (e.SongId == StageNames.ResultsScreenSongId && StageName.Equals("Results", StringComparison.OrdinalIgnoreCase));
+
+    private void RefuseOnCharacterThemes()
+    {
+        if (IsCharacterThemes)
+            throw new MusicLibraryException($"Each song on {DisplayName} belongs to one character, so songs can't be added or removed there. Pick a song and change it instead.");
+    }
     public TlstFile Tracklist { get; private set; }
     public IReadOnlyList<PendingSong> PendingSongs => _pending;
     private AppLibrary Library => Build.Library;
@@ -51,6 +67,7 @@ public sealed class StageEditSession
     /// </summary>
     public TlstEntry AddSong(string brstmFile, string title, string series)
     {
+        RefuseOnCharacterThemes();
         if (!File.Exists(brstmFile)) throw new MusicLibraryException($"Can't find the file \"{brstmFile}\".");
         if (!IsBrstm(brstmFile))
             throw new MusicLibraryException($"\"{Path.GetFileName(brstmFile)}\" isn't a BRSTM song file. Convert it to BRSTM first.");
@@ -64,6 +81,7 @@ public sealed class StageEditSession
     /// <summary>Adds a song that's already in the library (by its path, "Series/Name").</summary>
     public TlstEntry AddExistingSong(string songPath, string? title = null)
     {
+        RefuseOnCharacterThemes();
         if (Locate(new TlstEntry { Path = songPath }).Source == SongSource.Missing)
             throw new MusicLibraryException($"The library has no song \"{songPath}\".");
         return AddEntry(songPath, string.IsNullOrWhiteSpace(title) ? songPath.Split('/')[^1] : title.Trim());
@@ -86,9 +104,25 @@ public sealed class StageEditSession
     /// <summary>Removes a song from this stage. The library keeps the file. A queued file is un-queued if nothing else uses it.</summary>
     public void Remove(TlstEntry entry)
     {
+        if (IsPlayedByGame(entry)) RefuseOnCharacterThemes();
         Tracklist.Entries.Remove(entry);
         if (entry.Path is not null && !Tracklist.Entries.Any(e => entry.Path.Equals(e.Path, StringComparison.OrdinalIgnoreCase)))
             _pending.RemoveAll(p => p.SongPath.Equals(entry.Path, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Gives an entry a different song from the library, keeping its song ID, title and settings. On Results / Credits
+    /// that's how a character gets a new victory or credits theme.
+    /// </summary>
+    public void ReplaceSong(TlstEntry entry, string songPath)
+    {
+        if (!Tracklist.Entries.Contains(entry)) throw new ArgumentException("Not on this stage.", nameof(entry));
+        if (Locate(new TlstEntry { Path = songPath }).Source == SongSource.Missing)
+            throw new MusicLibraryException($"The library has no song \"{songPath}\".");
+        string? old = entry.Path;
+        entry.Path = songPath;
+        if (old is not null && !Tracklist.Entries.Any(e => old.Equals(e.Path, StringComparison.OrdinalIgnoreCase)))
+            _pending.RemoveAll(p => p.SongPath.Equals(old, StringComparison.OrdinalIgnoreCase));
     }
 
     public void Move(int from, int to)
@@ -136,6 +170,8 @@ public sealed class StageEditSession
                 problems.Add(new(ProblemSeverity.Warning, $"{name}: its file path uses \"\\\" instead of \"/\", which the Wii may not understand. It will be fixed when you save.", i));
             if (e.Volume == 0)
                 problems.Add(new(ProblemSeverity.Warning, $"{name} has volume 0, so it will be silent.", i));
+            if (!IsPlayedByGame(e))
+                problems.Add(new(ProblemSeverity.Warning, $"{name} never plays: the game only plays each character's song here{(StageName.Equals("Results", StringComparison.OrdinalIgnoreCase) ? " and the results screen song" : "")}. You can remove it.", i));
             if (entries.Take(i).Any(prev => prev.SongId == e.SongId))
                 problems.Add(new(ProblemSeverity.Error, $"{name} has the same song ID as another song on this stage. Remove and re-add it.", i));
         }
