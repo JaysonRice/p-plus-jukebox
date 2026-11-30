@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Data;
@@ -353,7 +353,8 @@ public sealed partial class MainViewModel : ObservableObject
     private void AddSongToStage(string songPath, string songName)
     {
         if (SelectedBuild is null || Stages.Count == 0) return;
-        var picker = new StagePickerWindow(songName, Stages.ToList(), SelectedStage) { Owner = Owner };
+        // Results / Credits songs belong to characters: songs get changed there, not added.
+        var picker = new StagePickerWindow(songName, Stages.Where(s => !StageNames.IsCharacterThemeList(s.Name)).ToList(), SelectedStage) { Owner = Owner };
         if (picker.ShowDialog() != true || picker.Chosen is not { } stage) return;
 
         SelectedStage = stage; // if another stage has unsaved changes, this asks about them first

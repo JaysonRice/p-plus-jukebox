@@ -166,7 +166,9 @@ public sealed partial class LibraryViewModel : ObservableObject
     public SongPreviewViewModel Preview { get; }
     public string? PickForStage { get; }
     public bool IsPicking => PickForStage is not null;
-    public string Heading => IsPicking ? $"Add songs to {PickForStage}" : "Your Song Library";
+    /// <summary>Overrides the picker's heading (e.g. "Choose Mario's victory theme").</summary>
+    public string? PickHeading { get; init; }
+    public string Heading => IsPicking ? PickHeading ?? $"Add songs to {PickForStage}" : "Your Song Library";
 
     /// <summary>Header rows and song rows together; <see cref="RowsView"/> filters and orders them.</summary>
     public BulkObservableCollection<LibraryRow> Rows { get; } = [];

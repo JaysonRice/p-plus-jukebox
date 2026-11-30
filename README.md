@@ -21,6 +21,8 @@ Before this, adding a song meant downloading a BRSTM, naming it exactly right, d
 - It does not include Project+ or any game files. You need your own copy.
 - It only writes music, stage list presets and preset names (see "What Sync writes").
 
+P+ Jukebox is made for tournament organizers and players who want their own build's music and stage lists without learning modding tools. For everything else (characters, costumes, new stages, trophies) use [BrawlInstaller](https://github.com/squidgy617/BrawlInstaller), the community's all-in-one mod manager.
+
 ## What you need
 
 - Windows 10 or 11 (64-bit). Nothing else to install.

@@ -5,6 +5,17 @@ namespace PPlusTracklistEditor.Core.Library;
 /// <summary>Turns tracklist file names into names people recognize: "Battlefield_Melee" → "Battlefield (Melee)".</summary>
 public static partial class StageNames
 {
+    /// <summary>
+    /// Song lists where each song belongs to one character instead of playing at random: Results (victory themes) and
+    /// Credits. The game picks the song whose ID is <see cref="CharacterThemeIdBase"/> + the character's ID.
+    /// </summary>
+    public static bool IsCharacterThemeList(string tracklistName) =>
+        tracklistName.Equals("Results", StringComparison.OrdinalIgnoreCase) || tracklistName.Equals("Credits", StringComparison.OrdinalIgnoreCase);
+
+    public const uint CharacterThemeIdBase = 0xFF00;
+    /// <summary>On Results, the song the VS results screen plays (Project+'s MyMusic.asm asks for exactly this ID).</summary>
+    public const uint ResultsScreenSongId = 0xF400;
+
     // Trailing words that mark a version/variant of a stage, shown in parentheses.
     private static readonly HashSet<string> VariantWords = new(StringComparer.OrdinalIgnoreCase)
     {
