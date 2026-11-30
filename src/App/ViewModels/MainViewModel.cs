@@ -233,14 +233,11 @@ public sealed partial class MainViewModel : ObservableObject
     private void ImportMusicFolder()
     {
         if (!ConfirmLeaveAll()) return;
-        string? folder = Dialogs.PickFolder(Owner, "Choose a music folder (with \"strm\" and \"tracklist\" inside)");
-        if (folder is null) return;
-        var source = MusicFolder.Open(folder);
-        string? name = Dialogs.PromptText(Owner, "Import a music folder", "Name for the new build:", Path.GetFileName(folder.TrimEnd('\\')));
-        if (string.IsNullOrWhiteSpace(name)) return;
+        var window = new ImportFolderWindow { Owner = Owner };
+        if (window.ShowDialog() != true || window.Folder is not { } source) return;
         using (new WaitCursor())
         {
-            var result = Library.ImportMusicFolder(source, name.Trim());
+            var result = Library.ImportMusicFolder(source, window.BuildName);
             ReloadBuilds(result.Build.Id);
             var notes = new List<string> { $"Imported \"{result.Build.Name}\"." };
             if (result.RenamedSongs > 0) notes.Add($"{result.RenamedSongs} songs had the same name as different songs already in your library, so they were renamed with \" (2)\".");
