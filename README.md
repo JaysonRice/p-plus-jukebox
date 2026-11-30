@@ -59,6 +59,10 @@ Your library lives in the **`Library` folder next to the app**. To update, unzip
 
 If you update Project+ itself, use **Update the app from this Project+** in the Sync window. Your songs in your builds are kept.
 
+## Reporting a problem
+
+If something goes wrong, P+ Jukebox says so and saves the details in **`P+ Jukebox errors.txt`**, next to your `Library` folder (the message shows exactly where). Please [open an issue](https://github.com/JaysonRice/p-plus-jukebox/issues), say what you were doing, and attach that file.
+
 ## Building from source
 
 ```powershell

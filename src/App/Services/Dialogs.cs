@@ -12,6 +12,10 @@ public static class Dialogs
     public static void Info(Window? owner, string message) => Show(owner, message, MessageBoxButton.OK, MessageBoxImage.Information);
     public static void Error(Window? owner, string message) => Show(owner, message, MessageBoxButton.OK, MessageBoxImage.Warning);
 
+    /// <summary>A Yes/No question after a problem (e.g. "Show the file now?"). True = Yes.</summary>
+    public static bool AskYesNo(Window? owner, string message) =>
+        Show(owner, message, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+
     public static bool Confirm(Window? owner, string message) =>
         Show(owner, message, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
 

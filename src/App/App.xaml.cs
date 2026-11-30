@@ -1,8 +1,9 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Threading;
 using PPlusTracklistEditor.App.Services;
 using PPlusTracklistEditor.App.ViewModels;
 using PPlusTracklistEditor.App.Views;
+using PPlusTracklistEditor.Core.Diagnostics;
 using PPlusTracklistEditor.Core.Library;
 
 namespace PPlusTracklistEditor.App;
@@ -13,6 +14,9 @@ public partial class App : Application
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
+        // Crashes outside the UI thread: the app can't keep going, but the details still get saved.
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => { if (args.ExceptionObject is Exception ex) ReportUnexpected(ex, "background work (the app had to close)"); };
+        TaskScheduler.UnobservedTaskException += (_, args) => { LogUnexpected(args.Exception, "background work"); args.SetObserved(); };
         // Lagoon colors, light or dark. Follows Windows until there is a setting; PPLUS_THEME=light|dark forces one (for testing).
         ThemeService.Initialize(Environment.GetEnvironmentVariable("PPLUS_THEME")?.ToLowerInvariant() switch
         {
@@ -23,6 +27,7 @@ public partial class App : Application
         NewSongFiles.CleanUpOld();
 
         string root = AppLibrary.DefaultRoot(out bool usedFallback);
+        _logFolder = Path.GetDirectoryName(root);   // next to the Library folder
         if (!AppLibrary.Exists(root))
         {
             var setup = new SetupWindow(root, usedFallback);
@@ -48,13 +53,41 @@ public partial class App : Application
         main.Show();
     }
 
+    // ---- unexpected errors ----
+
+    /// <summary>Where "P+ Jukebox errors.txt" goes: next to the Library folder (LocalAppData until that's known).</summary>
+    private static string? _logFolder;
+    private static string LogFolder => _logFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PPlusTracklistEditor");
+
+    private static string AppVersion =>
+        typeof(App).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";
+
+    private const string IssuesUrl = "github.com/JaysonRice/p-plus-jukebox/issues";
+
+    private static string? LogUnexpected(Exception ex, string? context = null) => ErrorLog.Write(LogFolder, ex, AppVersion, context);
+
     private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        // Problems the user can act on come as MusicLibraryException / AudioImportException with a plain message.
-        string message = e.Exception is MusicLibraryException or Core.Audio.AudioImportException
-            ? e.Exception.Message
-            : $"Something went wrong:\n\n{e.Exception.Message}\n\nYour saved work is safe. If this keeps happening, please report it with this message.";
-        Dialogs.Error(Current?.MainWindow, message);
+        // Problems the user can act on come as MusicLibraryException / AudioImportException with a plain message: no log.
+        if (e.Exception is MusicLibraryException or Core.Audio.AudioImportException) Dialogs.Error(Current?.MainWindow, e.Exception.Message);
+        else ReportUnexpected(e.Exception);
         e.Handled = true;
+    }
+
+    /// <summary>Saves the details to the error file, then tells the user where it is and offers to show it.</summary>
+    private static void ReportUnexpected(Exception ex, string? context = null)
+    {
+        string? log = LogUnexpected(ex, context);
+        string message = $"Something went wrong:\n\n{ex.Message}\n\nYour saved work is safe."
+            + (log is null
+                ? $" If this keeps happening, please report it at {IssuesUrl} with this message."
+                : $" The details were saved in:\n{log}\n\nIf this keeps happening, please report it at {IssuesUrl} and attach that file. Show the file now?");
+        try
+        {
+            Window? owner = Current?.Dispatcher.CheckAccess() == true ? Current.MainWindow : null;
+            if (log is null) Dialogs.Error(owner, message);
+            else if (Dialogs.AskYesNo(owner, message)) Dialogs.ShowInExplorer(log);
+        }
+        catch (InvalidOperationException) { }   // no way to show a window right now; the file is still there
     }
 }
