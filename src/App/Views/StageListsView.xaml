@@ -209,8 +209,9 @@
                                 <Border HorizontalAlignment="Center" Margin="0,10,0,8" Padding="8" CornerRadius="6"
                                         Background="{DynamicResource LagoonEmptyBrush}">
                                     <ItemsControl x:Name="PreviewList" ItemsSource="{Binding PreviewIcons}" AutomationProperties.Name="Page 1 preview" Focusable="False"
-                                                  AllowDrop="True" PreviewMouseLeftButtonDown="PreviewList_MouseDown" PreviewMouseMove="PreviewList_MouseMove"
-                                                  DragOver="PreviewList_DragOver" Drop="PreviewList_Drop">
+                                                  PreviewMouseLeftButtonDown="PreviewList_MouseDown" PreviewMouseMove="PreviewList_MouseMove"
+                                                  PreviewMouseLeftButtonUp="PreviewList_MouseUp" LostMouseCapture="PreviewList_LostCapture"
+                                                  PreviewKeyDown="PreviewList_KeyDown">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <Canvas Width="{Binding DataContext.PreviewWidth, ElementName=Root}"
