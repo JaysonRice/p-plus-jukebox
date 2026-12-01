@@ -6,10 +6,10 @@ Before this, adding a song meant downloading a BRSTM, naming it exactly right, d
 
 ## What it does
 
-- **Song Library:** keep all your songs in one place, see which builds use them and how much space they take. Add songs from a folder, or from your Project+ folder.
+- **Song Library:** keep all your songs in one place, see which builds and stages use them and how much space they take. Give a song a title of your own and notes (artist, remix details). Add songs from a folder, or from your Project+ folder.
 - **Stage Music:** pick a stage (on a picture of the stage select screen) and choose which songs play there, how often, and how loud. Stages with alternate versions (hold R, L or Z) show every version.
-- **Stage Lists:** rename the stage list presets, choose starters and counterpicks, and turn stage hazards on or off.
-- **Loop Maker:** turn a WAV, MP3, M4A or FLAC file into a looping BRSTM, and set the loop points.
+- **Stage Lists:** rename the stage list presets, start a new one from scratch, choose starters and counterpicks, and turn stage hazards on or off.
+- **Loop Maker:** turn a WAV, MP3, M4A or FLAC file into a looping BRSTM, and set the loop points. It also measures how loud the song is and suggests a stage Volume so it plays about as loud as the Project+ songs.
 - **Builds:** keep several setups (for example "Casual" and "Tournament"), each with its own songs and stage lists. Every build starts from an untouched copy of Project+.
 - **Sync:** one button writes your build to your SD card (or any Project+ folder).
 

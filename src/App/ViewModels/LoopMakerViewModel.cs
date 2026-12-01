@@ -72,6 +72,7 @@ public sealed partial class LoopMakerViewModel(AppLibrary library, PreviewPlayer
         try
         {
             string path = library.AddSong(editor.OutputFile!, editor.Title.Trim(), editor.Series.Trim());
+            library.SongDetails.SetSuggestedVolume(path, editor.SuggestedVolume);   // used as its starting Volume when added to a stage
             TryDelete(editor.OutputFile!);
             Close();
             SavedSongPath = path;

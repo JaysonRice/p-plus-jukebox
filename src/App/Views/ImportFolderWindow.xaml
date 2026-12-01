@@ -1,0 +1,26 @@
+<Window x:Class="PPlusTracklistEditor.App.Views.ImportFolderWindow" Background="{DynamicResource LagoonWindowBrush}"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Import a music folder" Width="620" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
+    <StackPanel Margin="24">
+        <TextBlock Text="Import a music folder" Style="{StaticResource Heading}" Margin="0,0,0,8" />
+        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,14" TextWrapping="Wrap">
+            Some people share their Project+ music as a folder, for example a music collection downloaded from GitHub. Inside it are
+            a <Run FontWeight="SemiBold">strm</Run> folder (the songs) and a <Run FontWeight="SemiBold">tracklist</Run> folder (which songs play on which stage).
+            Importing copies the songs into your library and makes a new build with those stage song lists.
+            Your other builds and the folder itself are not changed.
+        </TextBlock>
+        <TextBlock Text="The music folder" FontWeight="SemiBold" Margin="0,0,0,4" />
+        <DockPanel Margin="0,0,0,6">
+            <Button DockPanel.Dock="Right" Content="Browse…" Click="Browse_Click" Padding="14,4" Margin="8,0,0,0" />
+            <TextBox x:Name="FolderBox" IsReadOnly="True" Padding="6,4" AutomationProperties.Name="Music folder" />
+        </DockPanel>
+        <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="0,0,0,14" MinHeight="20" />
+        <TextBlock Text="Name for the new build" FontWeight="SemiBold" Margin="0,0,0,4" />
+        <TextBox x:Name="NameBox" Padding="6,4" Margin="0,0,0,18" IsEnabled="False" AutomationProperties.Name="Build name" TextChanged="NameBox_TextChanged" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancel" IsCancel="True" Padding="16,4" Margin="0,0,8,0" />
+            <Button x:Name="ImportButton" Content="Import" IsDefault="True" IsEnabled="False" Click="Import_Click" Padding="20,4" FontWeight="SemiBold" />
+        </StackPanel>
+    </StackPanel>
+</Window>

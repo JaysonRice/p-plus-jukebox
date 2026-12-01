@@ -54,6 +54,9 @@ public sealed partial class LoopEditorViewModel : ObservableObject, IDisposable
             _loopStart = loop.Start;
             _loopEnd = loop.End;
             Waveform = wave;
+            _sourcePeak = AudioOps.Peak(imported.Audio);
+            _sourceLufs = await Task.Run(() => Loudness.Integrated(imported.Audio));
+            NotifyLoudness();
             Playhead = 0;
             RefreshLoop();
             RefreshSize();
@@ -421,6 +424,38 @@ public sealed partial class LoopEditorViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _sizeText = "";
 
     partial void OnKeepOriginalRateChanged(bool value) => RefreshSize();
+
+    // ---- loudness (so every song can play at about the same volume) ----
+
+    private double? _sourceLufs;
+    private double _sourcePeak;
+
+    partial void OnNormalizeChanged(bool value) => NotifyLoudness();
+
+    private void NotifyLoudness()
+    {
+        OnPropertyChanged(nameof(LoudnessText));
+        OnPropertyChanged(nameof(LoudnessTooltip));
+    }
+
+    /// <summary>The loudness the saved song will have: "Make it louder" raises everything by the same amount, so it's exact.</summary>
+    private double? OutputLufs =>
+        _sourceLufs is not { } lufs ? null
+        : lufs + (Normalize && _sourcePeak > 0 ? 20 * Math.Log10(0.95 / _sourcePeak) : 0);
+
+    /// <summary>The stage Volume that would play this song about as loud as Project+'s songs (null until measured).</summary>
+    public byte? SuggestedVolume => OutputLufs is { } l ? LoudnessAdvice.SuggestedVolume(l) : null;
+
+    public string LoudnessText => OutputLufs is not { } l ? ""
+        : $"Loudness: {Compare(l)}. Suggested Volume for a stage: {LoudnessAdvice.SuggestedVolume(l)}" +
+          (LoudnessAdvice.IsAtLimit(l) ? " (the most or least Project+ songs use)." : ".");
+
+    public string LoudnessTooltip => OutputLufs is not { } l ? ""
+        : $"Measured at {l:0.0} LUFS (how loud it sounds, not how high the peaks are). On the Stage Music tab, a song's Volume column " +
+          "balances songs against each other: Project+'s loud songs have a low Volume and its quiet songs a high one. When you add this " +
+          "song to a stage, it starts at the suggested Volume. You can change it there.";
+
+    private static string Compare(double lufs) => LoudnessAdvice.Compare(lufs);
 
     public bool CanKeepOriginalRate => Audio is { } a && a.SampleRate > BrstmFile.GameSampleRate;
     public string SourceRateText => Audio is { } a

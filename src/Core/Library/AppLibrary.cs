@@ -57,6 +57,10 @@ public sealed class AppLibrary
     public Stages.StageIcons LoadStageIcons() => Stages.StageIcons.Load(StageIconsFile);
     /// <summary>Each stage slot's versions (held button → song list), read from the Project+ folder's pf/stage files.</summary>
     public string StageAltsFile => Path.Combine(Root, "stagealts.txt");
+
+    private SongDetailsStore? _songDetails;
+    /// <summary>The user's own titles and notes for songs (<c>songdetails.json</c>). Display only; never synced.</summary>
+    public SongDetailsStore SongDetails => _songDetails ??= new SongDetailsStore(Path.Combine(Root, "songdetails.json"));
     public Stages.StageAltTable LoadStageAlts() => Stages.StageAltTable.Load(StageAltsFile);
 
     public SongStore Songs { get; }
@@ -376,6 +380,7 @@ public sealed class AppLibrary
         foreach (string p in new[] { songPath, songPath + SongStore.HurryUpSuffix })
             if (Songs.Has(p)) File.Delete(Songs.FileFor(p));
         DeleteEmptyFolders(SongsDir);
+        SongDetails.Remove(songPath);
     }
 
     /// <summary>Songs no build uses (excluding "_b" versions of used songs).</summary>

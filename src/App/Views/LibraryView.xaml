@@ -16,13 +16,7 @@
                     ToolTip="Add songs other people made (BRSTM files) to your library. Pick several at once, or drag files or whole folders onto the song list. You can choose a title and series for each before they're added."
                     AutomationProperties.Name="Add BRSTM files" />
             <WrapPanel VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Visibility="{Binding IsPicking, Converter={StaticResource InverseBoolToVis}}">
-                    <TextBlock Text="Show:" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <ComboBox ItemsSource="{Binding UsageOptions}" SelectedItem="{Binding Usage}" DisplayMemberPath="Label" MinWidth="172" Margin="0,0,10,0"
-                              AutomationProperties.Name="Show songs" />
-                </StackPanel>
-                <CheckBox Content="Not in this build yet" IsChecked="{Binding OnlyNotInBuild}" VerticalAlignment="Center" Margin="0,0,14,0"
-                          Visibility="{Binding IsPicking, Converter={StaticResource BoolToVis}}"
+                <CheckBox Content="Not in this build yet" IsChecked="{Binding OnlyNotInBuild}" VerticalAlignment="Center" Margin="0,0,14,0" AutomationProperties.Name="Not in this build yet"
                           ToolTip="Only show songs no stage in this build uses yet. Untick to see every song in your library." />
                 <CheckBox Content="Hide Project+ songs" IsChecked="{Binding HideProjectPlusSongs}" VerticalAlignment="Center" Margin="0,0,14,0"
                           Visibility="{Binding IsPicking, Converter={StaticResource BoolToVis}}"
@@ -52,12 +46,16 @@
                 <Button Content="Delete song…" Command="{Binding DeleteCommand}" Style="{StaticResource ToolButton}"
                         Visibility="{Binding IsPicking, Converter={StaticResource InverseBoolToVis}}"
                         ToolTip="Only songs no build uses can be deleted" />
+                <Button Content="Edit details…" Command="{Binding EditDetailsCommand}" Style="{StaticResource ToolButton}"
+                        Visibility="{Binding IsPicking, Converter={StaticResource InverseBoolToVis}}"
+                        ToolTip="Give the selected song a title of your own and add notes (artist, remix details...). Only for this app: nothing is changed in the song or sent to your SD card." />
                 <Button Content="Show in Explorer" Command="{Binding ShowInExplorerCommand}" Style="{StaticResource ToolButton}" />
                 <TextBlock Text="{Binding SelectedDetails}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0,12,0" />
             </StackPanel>
         </DockPanel>
 
         <!-- One flat list: series header rows + song rows (fast: only visible rows are built). Click a header to collapse it. -->
+<Grid>
         <DataGrid x:Name="SongGrid" ItemsSource="{Binding RowsView}" SelectedItem="{Binding Selected}"
                   AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="None"
                   CanUserReorderColumns="False" CanUserSortColumns="True" Sorting="SongGrid_Sorting"
@@ -112,5 +110,6 @@
                 <DataGridTextColumn Header="Added" Binding="{Binding AddedText}" Width="95" />
             </DataGrid.Columns>
         </DataGrid>
+<TextBlock Text="{Binding EmptyHint}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="520" Opacity="0.7" IsHitTestVisible="False"                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40,0,0">            <TextBlock.Style>                <Style TargetType="TextBlock">                    <Setter Property="Visibility" Value="Visible" />                    <Style.Triggers><DataTrigger Binding="{Binding EmptyHint}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>                </Style>            </TextBlock.Style>        </TextBlock>    </Grid>
     </DockPanel>
 </UserControl>

@@ -233,14 +233,11 @@ public sealed partial class MainViewModel : ObservableObject
     private void ImportMusicFolder()
     {
         if (!ConfirmLeaveAll()) return;
-        string? folder = Dialogs.PickFolder(Owner, "Choose a music folder (with \"strm\" and \"tracklist\" inside)");
-        if (folder is null) return;
-        var source = MusicFolder.Open(folder);
-        string? name = Dialogs.PromptText(Owner, "Import a music folder", "Name for the new build:", Path.GetFileName(folder.TrimEnd('\\')));
-        if (string.IsNullOrWhiteSpace(name)) return;
+        var window = new ImportFolderWindow { Owner = Owner };
+        if (window.ShowDialog() != true || window.Folder is not { } source) return;
         using (new WaitCursor())
         {
-            var result = Library.ImportMusicFolder(source, name.Trim());
+            var result = Library.ImportMusicFolder(source, window.BuildName);
             ReloadBuilds(result.Build.Id);
             var notes = new List<string> { $"Imported \"{result.Build.Name}\"." };
             if (result.RenamedSongs > 0) notes.Add($"{result.RenamedSongs} songs had the same name as different songs already in your library, so they were renamed with \" (2)\".");
@@ -374,7 +371,28 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private int _selectedTab;
 
-    partial void OnSelectedTabChanged(int value)
+    private bool _revertingTab;
+
+    /// <summary>Leaving Stage Music or Stage Lists with unsaved changes asks first; "Cancel" stays on the tab.</summary>
+    partial void OnSelectedTabChanged(int oldValue, int newValue)
+    {
+        if (_revertingTab) return;
+        bool ok = oldValue switch
+        {
+            StagesTabIndex => ConfirmLeaveStage(),
+            StageListsTabIndex => StageLists?.ConfirmLeave() ?? true,
+            _ => true,
+        };
+        if (!ok)
+        {
+            // Put the tab back after this change has finished (the TabControl is still updating).
+            Application.Current.Dispatcher.BeginInvoke(() => { _revertingTab = true; SelectedTab = oldValue; _revertingTab = false; });
+            return;
+        }
+        SwitchedToTab(newValue);
+    }
+
+    private void SwitchedToTab(int value)
     {
         if (value != LoopMakerTabIndex) _loopMaker?.Pause();
         if (value == LibraryTabIndex) LibraryTab.Reload();   // builds or Loop Maker may have changed it since it was last shown

@@ -89,9 +89,32 @@ public sealed partial class LibrarySongItem : LibraryRow
     public override string SizeText => Core.SizeText.Of(Size);
     public DateTime Added { get; }
 
+    /// <summary>The user's own title for the song (see <see cref="SongDetailsStore"/>); the file name is used when there isn't one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownName), nameof(DisplayText), nameof(NameTooltip))]
+    private string? _customTitle;
+
+    /// <summary>The user's notes about the song (artist, remix info...).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameTooltip))]
+    private string? _notes;
+
+    /// <summary>What to call the song: the user's title, else the file name.</summary>
+    public string ShownName => CustomTitle ?? Name;
+
     /// <summary>The name, with a * after it for the few songs that don't loop (hover for the explanation).</summary>
-    public override string DisplayText => DoesNotLoop ? Name + " *" : Name;
-    public override string NameTooltip => DoesNotLoop ? "This song doesn't loop. It plays once, then the stage goes quiet." : "";
+    public override string DisplayText => DoesNotLoop ? ShownName + " *" : ShownName;
+    public override string NameTooltip
+    {
+        get
+        {
+            var lines = new List<string>();
+            if (!string.IsNullOrEmpty(Notes)) lines.Add(Notes);
+            if (CustomTitle is not null) lines.Add($"File name: {Name}");
+            if (DoesNotLoop) lines.Add("This song doesn't loop. It plays once, then the stage goes quiet.");
+            return string.Join("\n\n", lines);
+        }
+    }
     /// <summary>True once the song's header has been read and it has no loop.</summary>
     public bool DoesNotLoop => Info is { Loop: null };
     public override string Series => Group.DisplayName;
@@ -100,8 +123,21 @@ public sealed partial class LibrarySongItem : LibraryRow
     public override string BuildCountText => UsedBy.Count.ToString();
     public override string BuildsTooltip => (UsedBy.Count == 0
         ? "Not used by any build"
-        : (UsedBy.Count == 1 ? "Used by 1 build:" : $"Used by {UsedBy.Count} builds:") + string.Concat(UsedBy.Select(b => "\n• " + b)))
+        : (UsedBy.Count == 1 ? "Used by 1 build:" : $"Used by {UsedBy.Count} builds:") + string.Concat(UsedBy.Select(BuildLine)))
         + (IsProjectPlusSong ? "\n\nThis song comes with Project+." : "");
+
+    /// <summary>For each build that uses the song: the stages it plays on.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> StagesByBuild { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+
+    private const int MaxStagesShown = 6;
+
+    private string BuildLine(string build)
+    {
+        if (!StagesByBuild.TryGetValue(build, out var stages) || stages.Count == 0) return "\n• " + build;
+        string shown = string.Join(", ", stages.Take(MaxStagesShown));
+        if (stages.Count > MaxStagesShown) shown += $" and {stages.Count - MaxStagesShown} more";
+        return $"\n• {build}: {shown}";
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LengthText), nameof(LoopText), nameof(DisplayText), nameof(NameTooltip), nameof(DoesNotLoop))]
@@ -120,12 +156,6 @@ public sealed partial class LibrarySongItem : LibraryRow
 /// </summary>
 public sealed partial class LibraryViewModel : ObservableObject
 {
-    /// <param name="Key">Stays the same when the label changes (it names the current build), so the choice survives switching builds.</param>
-    public sealed record Option(string Key, string Label, Func<LibrarySongItem, bool> Matches)
-    {
-        public override string ToString() => Label;
-    }
-
     /// <summary>
     /// One thing to sort by. <paramref name="Compare"/> is the ascending order (A to Z, shortest first, oldest first, fewest
     /// first); the direction is chosen separately and flips when the column header is clicked.
@@ -179,14 +209,9 @@ public sealed partial class LibraryViewModel : ObservableObject
     [ObservableProperty] private string _searchText = "";
     partial void OnSearchTextChanged(string value) => RefreshView();
 
-    public ObservableCollection<Option> UsageOptions { get; } = [];
-
-    [ObservableProperty] private Option? _usage;
-    partial void OnUsageChanged(Option? value) => RefreshView();
-
     private string? _currentBuildName;
     /// <summary>
-    /// The build being worked on. The "Show" choices are about this build only ("Not in &lt;build&gt;"), however many builds
+    /// The build being worked on. "Not in this build yet" is about this build only, however many builds
     /// there are. Set by the main window when the build changes.
     /// </summary>
     public string? CurrentBuildName
@@ -196,28 +221,11 @@ public sealed partial class LibraryViewModel : ObservableObject
         {
             if (_currentBuildName == value) return;
             _currentBuildName = value;
-            BuildUsageOptions();
             RefreshView();
         }
     }
 
-    /// <summary>All songs / not in the current build / in the current build / not in any build. Keeps the chosen kind when the build changes.</summary>
-    private void BuildUsageOptions()
-    {
-        string? keep = Usage?.Key;
-        UsageOptions.Clear();
-        UsageOptions.Add(new Option("all", "All songs", _ => true));
-        if (CurrentBuildName is { } name)
-        {
-            UsageOptions.Add(new Option("notHere", $"Not in \"{name}\"", s => !s.UsedBy.Contains(name)));
-            UsageOptions.Add(new Option("here", $"In \"{name}\"", s => s.UsedBy.Contains(name)));
-        }
-        UsageOptions.Add(new Option("none", "Not in any build", s => s.UsedBy.Count == 0));
-        _usage = UsageOptions.FirstOrDefault(o => o.Key == keep) ?? UsageOptions[0];
-        OnPropertyChanged(nameof(Usage));
-    }
-
-    /// <summary>Picking songs for a stage: only songs the current build doesn't have yet (on by default).</summary>
+    /// <summary>Only songs the current build doesn't use yet (on by default, in the Song Library and when picking songs for a stage).</summary>
     [ObservableProperty] private bool _onlyNotInBuild = true;
     partial void OnOnlyNotInBuildChanged(bool value) => RefreshView();
 
@@ -225,17 +233,13 @@ public sealed partial class LibraryViewModel : ObservableObject
     [ObservableProperty] private bool _hideProjectPlusSongs = true;
     partial void OnHideProjectPlusSongsChanged(bool value) => RefreshView();
 
-    /// <summary>Search + "Show" filter (not collapsing). Picking uses the "Not in this build yet" checkbox instead of "Show".</summary>
+    /// <summary>Search + "Not in this build yet" (+ "Hide Project+ songs" when picking). Collapsing is handled separately.</summary>
     private bool Matches(LibrarySongItem s)
     {
-        if (IsPicking)
-        {
-            if (OnlyNotInBuild && CurrentBuildName is { } build && s.UsedBy.Contains(build)) return false;
-            if (HideProjectPlusSongs && s.IsProjectPlusSong) return false;
-        }
-        else if (Usage is { } u && !u.Matches(s)) return false;
+        if (OnlyNotInBuild && CurrentBuildName is { } build && s.UsedBy.Contains(build)) return false;
+        if (IsPicking && HideProjectPlusSongs && s.IsProjectPlusSong) return false;
         if (string.IsNullOrWhiteSpace(SearchText)) return true;
-        string haystack = s.Name + " " + s.Series;
+        string haystack = s.Name + " " + s.CustomTitle + " " + s.Series + " " + s.Notes;
         return SearchText.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => haystack.Contains(w, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -250,7 +254,7 @@ public sealed partial class LibraryViewModel : ObservableObject
 
     public IReadOnlyList<SortOption> SortOptions { get; } =
     [
-        new("Name", "Song", (a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase)),
+        new("Name", "Song", (a, b) => string.Compare(a.ShownName, b.ShownName, StringComparison.OrdinalIgnoreCase)),
         new("Series", "Series", (a, b) => string.Compare(a.Group.SortKey, b.Group.SortKey, StringComparison.OrdinalIgnoreCase)), // "No series" last
         new("Length", "Length", (a, b) => Nullable.Compare(a.Length, b.Length), DefaultDescending: true, Unknown: s => s.Length is null),
         new("Size", "Size", (a, b) => a.Size.CompareTo(b.Size), DefaultDescending: true),
@@ -339,7 +343,15 @@ public sealed partial class LibraryViewModel : ObservableObject
             if (Matches(s)) { s.Group.VisibleCount++; shown++; }
         RowsView.Refresh();
         CountText = shown == _songs.Count ? $"{_songs.Count} songs" : $"{shown} of {_songs.Count} songs";
+        EmptyHint = shown > 0 ? ""
+            : _songs.Count == 0 ? "Your library is empty. Click \"Add BRSTM files\" to add songs."
+            : !string.IsNullOrWhiteSpace(SearchText) ? "No songs match your search."
+            : OnlyNotInBuild ? "Nothing here yet. The songs in your build all come with Project+, so they're hidden. Click \"Add BRSTM files\" to add your own songs, or untick \"Not in this build yet\" to see every song."
+            : "No songs to show.";
     }
+
+    /// <summary>Shown over the list when no song passes the filters (empty when there are songs to show).</summary>
+    [ObservableProperty] private string _emptyHint = "";
 
     // ---- loading ----
 
@@ -349,11 +361,14 @@ public sealed partial class LibraryViewModel : ObservableObject
         var builds = _library.UserBuilds();
         var projectPlusSongs = _library.DefaultBuild.SongPathsUsed().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var usage = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var stagesByPath = new Dictionary<string, Dictionary<string, IReadOnlyList<string>>>(StringComparer.OrdinalIgnoreCase);
         foreach (var build in builds)
-            foreach (var path in build.SongPathsUsed())
+            foreach (var (path, stages) in build.SongStages())
             {
                 if (!usage.TryGetValue(path, out var list)) usage[path] = list = [];
                 list.Add(build.Name);
+                if (!stagesByPath.TryGetValue(path, out var byBuild)) stagesByPath[path] = byBuild = [];
+                byBuild[build.Name] = stages;
             }
 
         string? keepSelected = (Selected as LibrarySongItem)?.SongPath;
@@ -369,10 +384,16 @@ public sealed partial class LibraryViewModel : ObservableObject
             }
             IReadOnlyList<string> usedBy = usage.TryGetValue(path, out var b) ? b : [];
             // A "_b" hurry-up file counts as used when its main song is.
-            if (usedBy.Count == 0 && SongStore.HurryUpBase(path) is { } main && usage.TryGetValue(main, out var mb)) usedBy = mb;
+            IReadOnlyDictionary<string, IReadOnlyList<string>> stagesOf = stagesByPath.TryGetValue(path, out var sb) ? sb : new Dictionary<string, IReadOnlyList<string>>();
+            if (usedBy.Count == 0 && SongStore.HurryUpBase(path) is { } main && usage.TryGetValue(main, out var mb))
+            {
+                usedBy = mb;
+                if (stagesByPath.TryGetValue(main, out var msb)) stagesOf = msb;
+            }
             string file = _library.Songs.FileFor(path);
             bool stock = projectPlusSongs.Contains(path) || (SongStore.HurryUpBase(path) is { } m && projectPlusSongs.Contains(m));
-            var item = new LibrarySongItem(path, file, group, usedBy, stock, File.GetCreationTime(file)) { Size = new FileInfo(file).Length };
+            var item = new LibrarySongItem(path, file, group, usedBy, stock, File.GetCreationTime(file)) { Size = new FileInfo(file).Length, StagesByBuild = stagesOf };
+            if (_library.SongDetails.Get(path) is { } details) { item.CustomTitle = details.Title; item.Notes = details.Notes; }
             if (InfoCache.TryGetValue((file, File.GetLastWriteTimeUtc(file)), out var cached)) item.Info = cached;
             _songs.Add(item);
         }
@@ -381,7 +402,6 @@ public sealed partial class LibraryViewModel : ObservableObject
         var usedGroups = _songs.Select(s => s.Group).Distinct();
         Rows.ReplaceAll(usedGroups.Cast<LibraryRow>().Concat(_songs));
 
-        BuildUsageOptions();
 
         RefreshView();
         Selected = _songs.FirstOrDefault(s => s.SongPath == keepSelected);
@@ -413,17 +433,17 @@ public sealed partial class LibraryViewModel : ObservableObject
     // ---- selection, playback, delete ----
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(PlayCommand), nameof(AddToStageCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(PlayCommand), nameof(AddToStageCommand), nameof(EditDetailsCommand))]
     [NotifyPropertyChangedFor(nameof(SelectedDetails))]
     private LibraryRow? _selected;
 
     private LibrarySongItem? SelectedSong => Selected as LibrarySongItem;
 
     partial void OnSelectedChanged(LibraryRow? value) =>
-        _ = Preview.ShowAsync((value as LibrarySongItem)?.FilePath, (value as LibrarySongItem)?.Name);
+        _ = Preview.ShowAsync((value as LibrarySongItem)?.FilePath, (value as LibrarySongItem)?.ShownName);
 
     public string SelectedDetails => SelectedSong is not { } s ? "" :
-        $"{s.Name} ({s.Series}). {(s.Info is { } i ? $"{s.LengthText}, {(i.ChannelCount == 1 ? "mono" : "stereo")}, {s.LoopText.ToLowerInvariant()}. " : "")}{s.UsedByText}.";
+        $"{s.ShownName} ({s.Series}). {(s.Info is { } i ? $"{s.LengthText}, {(i.ChannelCount == 1 ? "mono" : "stereo")}, {s.LoopText.ToLowerInvariant()}. " : "")}{s.UsedByText}.";
 
     private bool HasSong => SelectedSong is not null;
 
@@ -444,7 +464,7 @@ public sealed partial class LibraryViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(HasSong))]
     private void AddToStage()
     {
-        if (SelectedSong is { } s) AddToStageRequested?.Invoke(s.SongPath, s.Name);
+        if (SelectedSong is { } s) AddToStageRequested?.Invoke(s.SongPath, s.ShownName);
     }
 
     [RelayCommand(CanExecute = nameof(HasSong))]
@@ -469,6 +489,22 @@ public sealed partial class LibraryViewModel : ObservableObject
         if (string.Equals(Player.CurrentFile, row.FilePath, StringComparison.OrdinalIgnoreCase)) Player.Stop();
         _library.DeleteSong(row.SongPath);
         Reload();
+    }
+
+    /// <summary>Change the song's title (as shown in the app) and its notes. Only the app's own display: the song file and the stage lists are untouched.</summary>
+    [RelayCommand(CanExecute = nameof(HasSong))]
+    private void EditDetails()
+    {
+        if (SelectedSong is not { } song) return;
+        var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
+        var window = new Views.SongDetailsWindow(song.Name, song.CustomTitle, song.Notes) { Owner = owner };
+        if (window.ShowDialog() != true) return;
+        _library.SongDetails.Set(song.SongPath, window.SongTitle, window.SongNotes);
+        var saved = _library.SongDetails.Get(song.SongPath);
+        song.CustomTitle = saved?.Title;
+        song.Notes = saved?.Notes;
+        OnPropertyChanged(nameof(SelectedDetails));
+        RefreshView();   // the title may change the order and what a search finds
     }
 
     [RelayCommand]
