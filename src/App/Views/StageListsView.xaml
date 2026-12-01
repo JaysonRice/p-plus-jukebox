@@ -208,7 +208,9 @@
 
                                 <Border HorizontalAlignment="Center" Margin="0,10,0,8" Padding="8" CornerRadius="6"
                                         Background="{DynamicResource LagoonEmptyBrush}">
-                                    <ItemsControl ItemsSource="{Binding PreviewIcons}" AutomationProperties.Name="Page 1 preview" Focusable="False">
+                                    <ItemsControl x:Name="PreviewList" ItemsSource="{Binding PreviewIcons}" AutomationProperties.Name="Page 1 preview" Focusable="False"
+                                                  AllowDrop="True" PreviewMouseLeftButtonDown="PreviewList_MouseDown" PreviewMouseMove="PreviewList_MouseMove"
+                                                  DragOver="PreviewList_DragOver" Drop="PreviewList_Drop">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <Canvas Width="{Binding DataContext.PreviewWidth, ElementName=Root}"
@@ -232,7 +234,7 @@
 
                                 <!-- What to do with the picked stage -->
                                 <Grid MinHeight="34" HorizontalAlignment="Center">
-                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Click a stage above to move it or change its row."
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Drag a stage above to move it, or click it to use the buttons."
                                                Visibility="{Binding HasPicked, Converter={StaticResource InverseBoolToVis}}" />
                                     <StackPanel Orientation="Horizontal" Visibility="{Binding HasPicked, Converter={StaticResource BoolToVis}}">
                                         <TextBlock Text="{Binding SelectedStage.Name}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
