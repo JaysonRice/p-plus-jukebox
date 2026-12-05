@@ -271,6 +271,26 @@ public sealed partial class StageListsViewModel : ObservableObject
         Refresh();
     }
 
+    /// <summary>
+    /// Drag and drop in the preview: puts <paramref name="tile"/> right before or after <paramref name="target"/>, in
+    /// the target's row (so dropping on the other row moves it there). With no target it goes to the end of
+    /// <paramref name="emptyRow"/>, for a row that has no stages to drop next to.
+    /// </summary>
+    internal void MoveStage(StageTileViewModel tile, StageTileViewModel? target, bool after, StageRole emptyRow)
+    {
+        if (tile == target || GroupOf(tile) is not { } from) return;
+        var to = target is null ? (emptyRow == StageRole.Counterpick ? _counterpicks : _starters) : GroupOf(target);
+        if (to is null) return;
+        from.Remove(tile);
+        int index = target is null ? to.Count : to.IndexOf(target) + (after ? 1 : 0);
+        to.Insert(index, tile);
+        tile.MovedTo(ReferenceEquals(to, _counterpicks) ? StageRole.Counterpick : StageRole.Starter);
+        Refresh();
+    }
+
+    /// <summary>True when the row has no stage other than <paramref name="tile"/>: nothing to drop next to.</summary>
+    internal bool RowHasNoOthers(StageRole row, StageTileViewModel tile) => (row == StageRole.Counterpick ? _counterpicks : _starters).All(t => t == tile);
+
     private bool CanMakeStarter() => SelectedStage is { Role: StageRole.Counterpick };
     private bool CanMakeCounterpick() => SelectedStage is { Role: StageRole.Starter };
 
@@ -462,6 +482,15 @@ public sealed partial class StageTileViewModel(StageListsViewModel owner, StageL
     }
 
     public bool InList => _role != StageRole.NotInList;
+
+    /// <summary>The list moved it to the other row (drag and drop): the same as picking the role, minus the "list is full" check.</summary>
+    internal void MovedTo(StageRole role)
+    {
+        if (role == _role) return;
+        _role = role;
+        OnPropertyChanged(nameof(Role));
+        OnPropertyChanged(nameof(InList));
+    }
 
     /// <summary>What the hazard switch does here ("On: ... Off: ..."), or null when it isn't documented.</summary>
     public string? HazardNote { get; } = StageHazards.NoteFor(entry.SlotId);
